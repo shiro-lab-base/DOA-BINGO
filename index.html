@@ -1187,28 +1187,25 @@ white-space: nowrap;
 }
     
 
-/* V9: DB result parchment only. */
+/* V11: DB result parchment / roll layout fix. */
 #resultScreen {height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:12px 14px;background-image:url("images/doa-vs-back.PNG");}
-#resultScreen .result-box {width:min(100%,460px);max-width:none;padding:0;border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:stretch;min-height:0;max-height:100%;}
-#dbScrollWindow {height:auto;overflow:hidden;min-height:0;flex:none;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;}
+#resultScreen .result-box {width:min(100%,460px);max-width:none;height:100%;padding:0;border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:stretch;min-height:0;max-height:100%;}
+#dbScrollWindow {height:auto;overflow:hidden;min-height:0;flex:1 1 auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;}
 #dbScrollWindow::-webkit-scrollbar {display:none;}
 #dbScrollWindow.db-scroll-ready {overflow-y:auto;}
-#dbScrollPaper {position:relative;min-height:190px;padding:26px 12% 28px;color:#432919;background:#d6a76b; background-image:var(--db-paper-image,none);background-position:center;background-repeat:no-repeat;background-size:100% 100%;font:italic 700 clamp(15px,4.5vw,23px)/1.4 'Bradley Hand','Segoe Print','Comic Sans MS',cursive;overflow-wrap:anywhere;}
-#dbScrollPaper.db-paper-art {background-color:transparent;}
-#dbScrollPaper #resultTitle {font:inherit;font-size:1.35em;color:#762a21;margin:0 0 .65em;}
-#dbScrollPaper .result-line {font-size:1em;margin:.55em 0;}
-#dbScrollPaper .total-shots {font-size:1.6em;margin:.65em 0;}
-#dbScrollPaper #customPenaltyResult {color:inherit;margin:.6em 0 0;}
-#dbScrollPaper .custom-penalty-heading {font-size:1.14em;margin:.85em 0 .2em;}
-#dbScrollPaper .custom-penalty-item {padding:0;margin:.3em 0;border:0;border-radius:0;background:none;font-size:.94em;white-space:pre-wrap;}
-#dbRoll {position:relative;z-index:1;flex:none;width:100%;margin:-5px 0 0;aspect-ratio:10/1;perspective:400px;filter:drop-shadow(0 5px 4px #170b05aa);pointer-events:none;}
-#dbRollFace {position:absolute;inset:0;background:linear-gradient(180deg,#9b5b2e,#e0b77e 40%,#a26430);border-radius:18%;transform-origin:center;}
-#dbRollFace.db-roll-art {background:transparent var(--db-roll-image) center/100% 100% no-repeat;border-radius:0;}
-#dbRollFace::after {content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,transparent 15%,#fff3 40%,#351a1066 92%);opacity:var(--db-roll-light,0);pointer-events:none;mix-blend-mode:multiply;}
-#dbRollFace.db-roll-art::after {mask-image:var(--db-roll-image);mask-size:100% 100%;-webkit-mask-image:var(--db-roll-image);-webkit-mask-size:100% 100%;}
-#dbResultActions {display:flex;justify-content:space-between;gap:8px;padding:10px 0 0;flex:none;opacity:0;visibility:hidden;}
+#dbScrollPaper {position:relative;box-sizing:border-box;min-height:100%;padding:30px 12% 26px;color:#432919;background:transparent url("images/db-result.PNG") top center/100% 100% no-repeat;font:italic 700 clamp(16px,4.7vw,24px)/1.4 'Bradley Hand','Segoe Print','Comic Sans MS',cursive;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:flex-start;}
+#dbScrollPaper #resultTitle {font:inherit;font-size:1.55em;color:#762a21;margin:0 0 .8em;text-align:center;}
+#dbScrollPaper .result-line {font-size:1.08em;margin:.68em 0;text-align:center;}
+#dbScrollPaper .total-shots {font-size:1.9em;margin:.9em 0 .45em;text-align:center;}
+#dbScrollPaper #customPenaltyResult {color:inherit;margin:.8em 0 0;text-align:center;}
+#dbScrollPaper .custom-penalty-heading {font-size:1.14em;margin:.9em 0 .28em;}
+#dbScrollPaper .custom-penalty-item {padding:0;margin:.35em 0;border:0;border-radius:0;background:none;font-size:.98em;white-space:pre-wrap;}
+#dbRoll {position:relative;z-index:1;flex:none;width:100%;margin:-2px 0 0;height:clamp(54px,7.8vw,78px);perspective:400px;filter:drop-shadow(0 5px 4px #170b05aa);pointer-events:none;}
+#dbRollFace {position:absolute;inset:0;background:transparent url("images/db-roll.PNG") center/100% 100% no-repeat;transform-origin:center;}
+#dbRollFace::after {content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 15%,#fff3 40%,#351a1066 92%);opacity:var(--db-roll-light,0);pointer-events:none;mix-blend-mode:multiply;-webkit-mask:url("images/db-roll.PNG") center/100% 100% no-repeat;mask:url("images/db-roll.PNG") center/100% 100% no-repeat;}
+#dbResultActions {display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;flex:none;opacity:0;visibility:hidden;}
 #dbResultActions.db-actions-ready {opacity:1;visibility:visible;transition:opacity .18s;}
-#dbResultActions button {width:50%;min-height:42px;margin:0;padding:5px 0;border:0;border-radius:0;background:none;color:#f0dfbf;text-shadow:0 2px 4px #241408;font:700 clamp(14px,4vw,22px) Georgia,serif;}
+#dbResultActions button {width:50%;min-height:58px;margin:0;padding:8px 0;border:0;border-radius:0;background:none;color:#f0dfbf;text-shadow:0 2px 4px #241408;font:700 clamp(18px,4.8vw,28px) Georgia,serif;}
 #dbScrollWindow:focus-visible {outline:1px solid #e9d3a4;outline-offset:2px;}
 
   </style>
@@ -5472,41 +5469,24 @@ updatePenaltySettings();
 
 
 <script>
-/* V9: presentation only; existing result nodes are the source of truth. */
+/* V11: presentation only; existing result nodes are the source of truth. */
 (() => {
   const screen=document.getElementById('resultScreen'), box=screen.querySelector('.result-box');
   const viewport=document.getElementById('dbScrollWindow'), paper=document.getElementById('dbScrollPaper');
   const roll=document.getElementById('dbRoll'), face=document.getElementById('dbRollFace'), actions=document.getElementById('dbResultActions');
   let frame=0, opening=false, angle=0, lastScroll=0;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Crop transparent canvas margins once, not on each result or scroll event.
-  function loadCrop(src){return new Promise((resolve,reject)=>{
-    const img=new Image();img.onload=()=>{try{
-      const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
-      const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
-      const pixels=ctx.getImageData(0,0,c.width,c.height).data;
-      let l=c.width,r=-1,t=c.height,b=-1;
-      for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]>24){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
-      if(r<l||b<t)throw Error('Empty artwork');
-      const out=document.createElement('canvas');out.width=r-l+1;out.height=b-t+1;out.getContext('2d').drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);resolve(out);
-    }catch(e){reject(e);}};img.onerror=reject;img.src=src;
-  });}
-  loadCrop('images/db-result.PNG').then(c=>{
-    paper.style.setProperty('--db-paper-image','url("'+c.toDataURL('image/png')+'")');
-    paper.classList.add('db-paper-art');fit();
-  }).catch(()=>{});
-  loadCrop('images/db-roll.PNG').then(c=>{face.style.setProperty('--db-roll-image','url("'+c.toDataURL('image/png')+'")');face.classList.add('db-roll-art');roll.style.aspectRatio='10 / 1';fit();}).catch(()=>{});
   function spin(delta){angle+=delta*.13;const wave=Math.sin(angle);face.style.transform='rotateX('+(wave*14)+'deg) scaleY('+(1-.045*Math.abs(wave))+')';face.style.setProperty('--db-roll-light',String(.12+.18*Math.abs(wave)));}
   function maxHeight(){const css=getComputedStyle(screen);return Math.max(0,screen.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)-roll.offsetHeight-actions.offsetHeight-4);}
-  function target(){return Math.min(paper.offsetHeight,maxHeight());}
-  function fit(){if(!screen.classList.contains('active'))return;if(!opening)viewport.style.height=target()+'px';}
-  function finish(){opening=false;viewport.style.height=target()+'px';viewport.classList.add('db-scroll-ready');viewport.tabIndex=viewport.scrollHeight>viewport.clientHeight?0:-1;actions.classList.add('db-actions-ready');}
-  function start(){cancelAnimationFrame(frame);opening=true;angle=0;lastScroll=0;viewport.classList.remove('db-scroll-ready');viewport.tabIndex=-1;actions.classList.remove('db-actions-ready');viewport.scrollTop=0;viewport.style.height='0px';fit();
-    // Keep the top edge stationary during the initial unroll.
+  function setPaperMinHeight(value){paper.style.minHeight=Math.max(0,value)+'px';}
+  function fit(){if(!screen.classList.contains('active'))return;const h=maxHeight();setPaperMinHeight(h);if(!opening)viewport.style.height=h+'px';}
+  function finish(){opening=false;const h=maxHeight();setPaperMinHeight(h);viewport.style.height=h+'px';viewport.classList.add('db-scroll-ready');viewport.tabIndex=viewport.scrollHeight>viewport.clientHeight?0:-1;actions.classList.add('db-actions-ready');}
+  function start(){cancelAnimationFrame(frame);opening=true;angle=0;lastScroll=0;viewport.classList.remove('db-scroll-ready');viewport.tabIndex=-1;actions.classList.remove('db-actions-ready');viewport.scrollTop=0;viewport.style.height='0px';
     box.style.marginTop='0';screen.style.justifyContent='flex-start';
-    const begin=performance.now();let previous=0;const duration=1050;
+    const full=maxHeight();setPaperMinHeight(full);
+    const begin=performance.now();let previous=0;const duration=950;
     if(reduced()){finish();return;}
-    function tick(now){if(!screen.classList.contains('active')){opening=false;return;}const p=Math.min(1,(now-begin)/duration);const height=target()*(1-Math.pow(1-p,2));viewport.style.height=height+'px';spin(height-previous);previous=height;if(p<1)frame=requestAnimationFrame(tick);else finish();}
+    function tick(now){if(!screen.classList.contains('active')){opening=false;return;}const p=Math.min(1,(now-begin)/duration);const eased=1-Math.pow(1-p,2);const height=full*eased;viewport.style.height=height+'px';spin(height-previous);previous=height;if(p<1)frame=requestAnimationFrame(tick);else finish();}
     frame=requestAnimationFrame(tick);
   }
   viewport.addEventListener('scroll',()=>{const next=viewport.scrollTop;if(!opening&&!reduced())spin(next-lastScroll);lastScroll=next;},{passive:true});
