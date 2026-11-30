@@ -1213,7 +1213,41 @@ white-space: nowrap;
 #dbResultActions button {width:50%;min-height:42px;margin:0;padding:5px 0;border:0;border-radius:0;background:none;color:#f0dfbf;text-shadow:0 2px 4px #241408;font:700 clamp(18px,4.8vw,28px) Georgia,serif;}
 #dbScrollWindow:focus-visible {outline:1px solid #e9d3a4;outline-offset:2px;}
 
-  </style>
+  /* V13: DB settings presentation only. */
+#settingsScreen.db-setting-art {position:relative;height:100dvh;min-height:0;padding:0;overflow:hidden;justify-content:center;background:#1b130e;}
+#settingsScreen.db-setting-art > .container {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none;}
+#dbSettingScene {position:relative;flex:none;width:min(100%,56.25dvh);aspect-ratio:9/16;container-type:inline-size;background:url('images/dtg-menu-back.PNG') center/100% 100% no-repeat;}
+#dbSettingTable {position:absolute;left:9%;top:59.5%;width:82%;height:32cqw;perspective:100cqw;perspective-origin:50% 100%;}
+#dbSettingPlane {position:absolute;inset:0;transform-origin:50% 100%;transform:rotateX(36deg);}
+#dbSettingReveal {position:absolute;top:0;left:0;width:100%;height:0;overflow:hidden;filter:drop-shadow(0 2px 3px #1e100b99);}
+#dbSettingPaper {position:relative;width:100%;height:32cqw;isolation:isolate;background:#d6a76b;color:#432919;}
+#dbSettingPaper.db-art-ready {background:none;}
+#dbSettingPaper canvas {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;}
+#dbSettingRows {position:absolute;inset:7% 10% 9%;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));}
+#dbSettingRows button {display:flex;align-items:center;justify-content:space-between;gap:2%;width:100%;min-width:0;padding:0 1%;border:0;border-bottom:1px solid #75513066;background:none;color:#432919;font:italic 700 3.8cqw/1.12 'Bradley Hand','Segoe Print','Comic Sans MS',cursive;text-align:left;cursor:pointer;}
+#dbSettingRows button:last-child {border-bottom:0;}
+#dbSettingRows small {font-size:2.6cqw;text-align:right;white-space:nowrap;}
+#dbSettingRoll {position:absolute;top:0;left:0;width:100%;aspect-ratio:7/1;transform:translateY(-35%);filter:drop-shadow(0 2px 2px #1a0d08aa);pointer-events:none;}
+#dbSettingRollFace {position:absolute;inset:0;background:linear-gradient(#b47c3e,#e9bf78 45%,#95602e);border-radius:15%;transform-origin:center;}
+#dbSettingRollFace.db-art-ready {background:none;border-radius:0;}
+#dbSettingRollFace canvas {width:100%;height:100%;display:block;}
+#dbSettingBell {position:absolute;left:55%;top:72%;width:25%;height:13%;border:0;background:none;color:transparent;cursor:pointer;touch-action:manipulation;}
+#dbSettingBack {position:absolute;left:9%;top:77%;width:36%;height:7%;background:none;border:0;color:#f0dfbf;font:700 4.5cqw Georgia,serif;text-shadow:0 2px 4px #201308;cursor:pointer;}
+#dbSettingError {position:absolute;left:7%;right:7%;top:86%;text-align:center;color:#ffe0c4;font:700 3.4cqw/1.3 Arial,sans-serif;text-shadow:0 1px 3px #000;}
+#dbSettingModal[hidden] {display:none!important;}
+#dbSettingModal {position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);}
+#dbSettingModal .db-setting-dialog {width:min(100%,520px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;color:#f0dfbf;font-family:Georgia,serif;background:none;}
+#dbSettingModal h2 {text-align:center;margin:0 0 12px;font-size:24px;}
+#dbSettingModal .settings-panel {padding:0;background:none;border:0;}
+#dbSettingModal .setting-box {background:none;border:0;box-shadow:none;}
+#dbSettingModal label,#dbSettingModal .name-note,#dbSettingModal .penalty-note {color:#f0dfbf!important;text-shadow:none!important;}
+#dbSettingModal select,#dbSettingModal input {width:100%;background:transparent!important;color:#f0dfbf!important;border:0!important;border-bottom:1px solid #d1b68b!important;border-radius:0!important;font:inherit;min-height:44px;color-scheme:dark;}
+#dbSettingModal select option {background:#302419;color:#f0dfbf;}
+#dbSettingModal input::placeholder {color:#d6c2a0;}
+#dbSettingClose {display:block;width:100%;min-height:44px;margin:12px 0 0;background:none;border:0;color:#f0dfbf;font:700 18px Georgia,serif;cursor:pointer;}
+#dbSettingScene button:focus-visible,#dbSettingModal button:focus-visible {outline:2px solid #e5c78e;outline-offset:2px;}
+
+</style>
 
 </head>
 
@@ -5515,6 +5549,46 @@ updatePenaltySettings();
   viewport.addEventListener('scroll',()=>{const next=viewport.scrollTop;if(!opening&&!reduced())spin(next-lastScroll);lastScroll=next;},{passive:true});
   new MutationObserver(()=>{if(screen.classList.contains('active'))start();else{cancelAnimationFrame(frame);opening=false;}}).observe(screen,{attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);
+})();
+</script>
+
+<script>
+/* V13: reuse original DB settings controls and start/back handlers. */
+(() => {
+  const screen=document.getElementById('settingsScreen'), original=screen.querySelector('.container');
+  const sections=[...original.querySelectorAll('.settings-accordion')];
+  if(sections.length!==4)return;
+  const byId=id=>document.getElementById(id);
+  const scene=document.createElement('div');scene.id='dbSettingScene';
+  scene.innerHTML='<div id="dbSettingTable"><div id="dbSettingPlane"><div id="dbSettingReveal"><div id="dbSettingPaper"><div id="dbSettingRows"></div></div></div><div id="dbSettingRoll" aria-hidden="true"><div id="dbSettingRollFace"></div></div></div></div><button id="dbSettingBell" type="button" aria-label="START GAME">START</button><button id="dbSettingBack" type="button">BACK</button><div id="dbSettingError" role="alert"></div>';
+  const modal=document.createElement('div');modal.id='dbSettingModal';modal.hidden=true;
+  modal.innerHTML='<div class="db-setting-dialog" role="dialog" aria-modal="true" aria-labelledby="dbSettingModalTitle"><h2 id="dbSettingModalTitle"></h2><div id="dbSettingModalFields"></div><button type="button" id="dbSettingClose">CLOSE</button></div>';
+  screen.append(scene,modal);
+  const rows=byId('dbSettingRows'), reveal=byId('dbSettingReveal'), paper=byId('dbSettingPaper'), roll=byId('dbSettingRoll'), face=byId('dbSettingRollFace'), bell=byId('dbSettingBell'), error=byId('settingError');
+  const fields=byId('dbSettingModalFields');let opened=null, frame=0, generation=0, busy=false, bellTimer=0;
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bellAudio=new Audio('audio/dtg-start-bell.wav');bellAudio.preload='auto';
+  const val=id=>byId(id)?.value||'';
+  function summaries(){return [val('humanCount')+' HUMAN / '+val('cpuCount')+' CPU · '+val('boardSize')+'×'+val('boardSize'),[...byId('playerNameFields').querySelectorAll('input')].filter(x=>x.value.trim()).length+' / '+(Number(val('humanCount'))+Number(val('cpuCount'))),val('penaltyType'), 'BGM '+val('bgmSetting')+' / SE '+val('seSetting')];}
+  const buttons=sections.map(section=>{const b=document.createElement('button');b.type='button';const label=document.createElement('span');label.textContent=section.querySelector('.settings-toggle').textContent;const value=document.createElement('small');b.append(label,value);rows.append(b);return {b,label,value,section};});
+  function refresh(){const values=summaries();buttons.forEach((x,i)=>x.value.textContent=values[i]);byId('dbSettingError').textContent=error.textContent;}
+  function close(restoreFocus=true){if(!opened)return;const {panel,section,hidden,button}=opened;section.append(panel);panel.hidden=hidden;opened=null;modal.hidden=true;scene.inert=false;refresh();if(restoreFocus)button.focus({preventScroll:true});}
+  function open(x){if(busy)return;close(false);const panel=x.section.querySelector('.settings-panel');opened={panel,section:x.section,hidden:panel.hidden,button:x.b};byId('dbSettingModalTitle').textContent=x.label.textContent;fields.append(panel);panel.hidden=false;modal.hidden=false;scene.inert=true;modal.querySelector('.db-setting-dialog').scrollTop=0;byId('dbSettingClose').focus({preventScroll:true});}
+  buttons.forEach(x=>x.b.addEventListener('click',()=>open(x)));
+  byId('dbSettingClose').addEventListener('click',()=>close());modal.addEventListener('click',e=>{if(e.target===modal)close();});modal.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const list=[...modal.querySelectorAll('button,select,input')].filter(x=>!x.disabled&&x.getClientRects().length);if(!list.length)return;const first=list[0],last=list[list.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+  screen.addEventListener('change',refresh);screen.addEventListener('input',refresh);new MutationObserver(refresh).observe(error,{childList:true,subtree:true,characterData:true});
+  // Crop only transparent margins, retain the entire visible original artwork.
+  function loadArt(src,parent,done){const img=new Image();img.onload=()=>{try{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);const d=ctx.getImageData(0,0,c.width,c.height).data;let l=c.width,t=c.height,r=-1,b=-1;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>24){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}if(r<l||b<t)return;const out=document.createElement('canvas');out.width=r-l+1;out.height=b-t+1;out.getContext('2d').drawImage(c,l,t,out.width,out.height,0,0,out.width,out.height);parent.prepend(out);parent.classList.add('db-art-ready');done?.(out);}catch(e){console.warn('DB settings artwork',src,e);}};img.onerror=()=>console.warn('DB settings artwork unavailable',src);img.src=src;}
+  loadArt('images/db-result.PNG',paper);loadArt('images/db-roll.PNG',face,c=>{roll.style.aspectRatio=c.width+' / '+c.height;});
+  function position(p){reveal.style.height=(p*100)+'%';roll.style.top=(p*100)+'%';const wave=Math.sin(p*22);face.style.transform='rotateX('+(wave*12)+'deg)';face.style.filter='brightness('+(1+wave*.08)+')';}
+  function start(){cancelAnimationFrame(frame);refresh();position(0);if(reduced()){position(1);return;}const startTime=performance.now();function tick(now){if(!screen.classList.contains('active'))return;const p=Math.min(1,(now-startTime)/1050);position(1-(1-p)*(1-p));if(p<1)frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);}
+  function reset(){generation++;clearTimeout(bellTimer);busy=false;bell.disabled=false;cancelAnimationFrame(frame);close(false);}
+  function go(token){if(token!==generation||!screen.classList.contains('active'))return;clearTimeout(bellTimer);byId('gameStartButton').click();busy=false;bell.disabled=false;refresh();}
+  bell.addEventListener('click',()=>{if(busy)return;busy=true;bell.disabled=true;const token=++generation;if(val('seSetting')!=='ON'){go(token);return;}try{bellAudio.currentTime=0;bellTimer=setTimeout(()=>go(token),1000);Promise.resolve(bellAudio.play()).then(()=>{if(token!==generation||!busy)return;clearTimeout(bellTimer);bellTimer=setTimeout(()=>go(token),300);},()=>go(token));}catch(e){go(token);}});
+  byId('dbSettingBack').addEventListener('click',()=>{reset();byId('backTitleButton').click();});
+  screen.classList.add('db-setting-art');original.inert=true;
+  new MutationObserver(()=>{if(screen.classList.contains('active')){reset();start();}else reset();}).observe(screen,{attributes:true,attributeFilter:['class']});
+  refresh();if(screen.classList.contains('active'))start();
 })();
 </script>
 
