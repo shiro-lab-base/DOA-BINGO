@@ -1901,11 +1901,11 @@ object-fit: contain;
 #modeScreen .mode-art button:active {opacity:.75;}
 #modeScreen .mode-art .mode-item {color:transparent;box-shadow:none;min-width:0;min-height:0;}
 #modeScreen .mode-art .mode-item:active {opacity:1;}
-#modeScreen .mode-art .mode-cpu {top:28%;left:29%;width:43%;height:11%;}
-#modeScreen .mode-art .mode-vs {top:41%;left:32%;width:34%;height:12%;}
-#modeScreen .mode-art .mode-online {top:55%;left:17%;width:62%;height:11%;}
-#modeScreen .mode-art .mode-heading {position:absolute;top:9%;left:10%;width:80%;margin:0;text-align:center;color:#eee8d9;font-family:Georgia,serif;font-size:clamp(12px,2.5dvh,19px);letter-spacing:.06em;text-shadow:0 1px 4px #000;pointer-events:none;}
-#modeScreen .mode-art #modeTitleButton {left:30%;top:79%;width:40%;height:7%;font-family:Georgia,serif;font-size:clamp(12px,2.5dvh,19px);letter-spacing:.06em;text-shadow:0 1px 4px #000;}
+#modeScreen .mode-art .mode-cpu {top:28%;left:30%;width:41%;height:11%;}
+#modeScreen .mode-art .mode-vs {top:41%;left:34%;width:29%;height:11%;}
+#modeScreen .mode-art .mode-online {top:55%;left:17%;width:61%;height:11%;}
+#modeScreen .mode-art #modeTitleButton {position:absolute;display:block;left:41%;top:77.5%;width:52%;height:16%;z-index:10;background:transparent;box-shadow:none;touch-action:manipulation;}
+#modeScreen .mode-art #modeTitleButton:focus-visible {outline:2px dashed #eee8d9;outline-offset:2px;}
 #onlineScreen .online-container {max-width:860px;}
 #onlineContents {padding:20px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(23,16,11,.88),rgba(8,7,6,.9));border:1px solid rgba(175,134,82,.35);box-shadow:0 10px 28px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.04);color:#f3ead9;}
 #onlineContents label {display:block;margin:14px 0 6px;text-align:left;font-weight:bold;letter-spacing:.04em;color:#d9c4a2;}
@@ -2249,8 +2249,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
       <button type="button" class="mode-item mode-cpu" data-mode="CPU" aria-label="CPU"></button>
       <button type="button" class="mode-item mode-vs" data-mode="VS" aria-label="VS"></button>
       <button type="button" class="mode-item mode-online" data-mode="ONLINE" aria-label="ONLINE"></button>
-      <div class="mode-heading">MODE MENU</div>
-      <button id="modeTitleButton" type="button">BACK TO TITLE</button>
+      <a id="modeTitleButton" href="/" aria-label="BACK TO TITLE"></a>
     </div>
   </section>
   <section id="onlineScreen" class="screen">
@@ -6709,7 +6708,7 @@ function renderDtgPenalty(openedBonus, loser) {
   modeScreen.addEventListener('click',retryModeBgm);
   modeScreen.addEventListener('change',retryModeBgm);
   modeScreen.querySelectorAll('.mode-item').forEach(button=>button.onclick=()=>{modeChoice.value=button.dataset.mode;modeChoice.dispatchEvent(new Event('change',{bubbles:true}));applyGameMode();if(isOnline())entryMenu();else{hostFields.hidden=true;settingsScreen.classList.remove('online-host-settings');showScreen(settingsScreen);}if(bgm.paused)startBgm();});
-  modeTitleButton.onclick=()=>{stopBgm();window.location.href='../';};
+  modeTitleButton.addEventListener('click',()=>{stopBgm();});
   // Override original TITLE navigation only in detailed settings, returning to mode selector.
   byId('backTitleButton').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(settingsScreen.classList.contains('online-host-settings'))entryMenu();else showScreen(modeScreen);if(bgm.paused)startBgm();},true);
   // Online room opens from existing 'SET DEAD' (CPU/VS remains unchanged).
