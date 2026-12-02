@@ -2675,7 +2675,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-card-flick.wav"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
 
@@ -2685,7 +2685,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-gun-click.mp3"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
 
@@ -2695,7 +2695,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-gun-shot.wav"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
 
@@ -2705,7 +2705,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-dice-roll.wav"
 
-  preload="none"
+  preload="auto"
 
 ></audio>
 
@@ -2715,7 +2715,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-heartbeat.wav"
 
-  preload="none"
+  preload="auto"
 
   loop
 
@@ -2727,7 +2727,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-heart-monitor.wav"
 
-  preload="none"
+  preload="auto"
 
 ></audio>
   
@@ -2735,8 +2735,9 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 <script src="../assets/doa-audio-common.js"></script>
 <script>
 const doaEmbedded = window.parent !== window && (()=>{try{return typeof window.parent.DOAReturnTitle==='function';}catch{return false;}})();
-DOAAudio.install(window,loadProtectedBgm);
+DOAAudio.install(window);
 if(!doaEmbedded)DOAAudio.preload();
+DOAAudio.prepareTrack(document.getElementById('bgm'),'dtg',loadProtectedBgm).catch(console.warn);
 </script>
   
   <script>
@@ -3191,7 +3192,7 @@ heartMonitorSound.volume = 0.02;
 
       if (enteringResult) {
         const bgmToggle = [...document.querySelectorAll('input[type="checkbox"]')].find(input => /bgm/i.test([input.id, input.name, input.labels?.[0]?.textContent, input.parentElement?.textContent].join(' ')));
-        if ((!bgmToggle || bgmToggle.checked) && !bgm.muted && bgm.volume > 0 && bgm.paused) {
+        if ((!bgmToggle || bgmToggle.checked) && !bgm.muted && bgm.volume > 0 && DOAAudio.paused(bgm)) {
           startBgm();
         }
       }
@@ -3230,13 +3231,9 @@ heartMonitorSound.volume = 0.02;
 
     ) {
 
-      sound.pause();
-
-      sound.currentTime = 0;
-
       const promise =
 
-        sound.play();
+        DOAAudio.restart(sound);
 
       if (
 
@@ -3268,7 +3265,7 @@ heartMonitorSound.volume = 0.02;
 
         if (token === bgmPlayToken) {
 
-          bgm.play().catch(() => {});
+          DOAAudio.play(bgm).catch(console.warn);
 
         }
 
@@ -3280,7 +3277,7 @@ heartMonitorSound.volume = 0.02;
 
       ++bgmPlayToken;
 
-      bgm.pause();
+      DOAAudio.pause(bgm);
 
     }
 
@@ -4916,14 +4913,70 @@ function pulseEcg(strong) {
 
 // ONLINE only: reuse a gesture-unlocked audio context for asynchronous cues.
 const onlineCueAudio = (() => {
-  const placement=DOAAudio.create(window,'../audio/doa-card-placement.wav');
+  const assets = {
+    heartbeat: heartbeatSound,
+    placement: new Audio('../audio/doa-card-placement.wav')
+  };
+  assets.placement.preload = 'auto';
+  let ctx = null, heart = null, heartRequest = 0, wantsHeart = false;
+  const buffers = {}, loads = {};
+  ctx = DOAAudio.context;
+  if (ctx) Object.keys(assets).forEach(key => {
+    loads[key] = DOAAudio.buffer(assets[key].src).then(buffer => buffers[key] = buffer).catch(e => {
+      console.warn('DTG audio preload', key, e); return null;
+    });
+  });
+  function source(key, loop) {
+    if (!ctx || ctx.state !== 'running' || !buffers[key]) return null;
+    const node = ctx.createBufferSource();
+    node.buffer = buffers[key]; node.loop = loop;
+    node.connect(ctx.destination);
+    node.onended = () => node.disconnect();
+    const at = ctx.currentTime;
+    node.start();
+    return { node, at, duration: node.buffer.duration };
+  }
+  function nativeHeart() {
+    if (!wantsHeart || heart || !heartbeatSound.paused) return;
+    heartbeatSound.play().catch(e => console.warn('DTG heartbeat playback', e));
+  }
+  function tryHeart() {
+    if (!wantsHeart || heart) return;
+    if (!heartbeatSound.paused) return;
+    try { heart = source('heartbeat', true); } catch (e) { console.warn('DTG heartbeat source', e); }
+    if (!heart && (!ctx || !loads.heartbeat || ctx.state !== 'running')) nativeHeart();
+  }
+  function unlock(e) {
+    if (!e.isTrusted || (gameModeSelect.value !== 'ONLINE' && !e.target.closest?.('[data-mode="ONLINE"]'))) return;
+    if (ctx && ctx.state !== 'running') {
+      DOAAudio.unlock().then(tryHeart).catch(e => console.warn('DTG audio resume', e));
+    }
+    if (wantsHeart && (!ctx || !buffers.heartbeat)) nativeHeart();
+  }
+  document.addEventListener('click', unlock, true);
+  document.addEventListener('touchend', unlock, true);
   return {
-    startHeart() { heartbeatSound.play().catch(e=>console.warn('DTG heartbeat playback',e)); },
-    stopHeart() { heartbeatSound.pause(); },
-    clock() { return heartbeatSound.paused?null:{time:heartbeatSound.currentTime,duration:heartbeatSound.duration}; },
+    startHeart() {
+      wantsHeart = true;
+      const request = ++heartRequest;
+      tryHeart();
+      if (!heart && loads.heartbeat) loads.heartbeat.then(() => {
+        if (!wantsHeart || request !== heartRequest) return;
+        tryHeart();
+        if (!heart) nativeHeart();
+      });
+      else if (!heart) nativeHeart();
+    },
+    stopHeart() {
+      wantsHeart = false; ++heartRequest;
+      if (heart) { try { heart.node.stop(); } catch (_) {} heart = null; }
+    },
+    clock() {
+      return heart && ctx ? { time: (ctx.currentTime - heart.at) % heart.duration, duration: heart.duration } : null;
+    },
     placement() {
-      if(DOAAudio.context){DOAAudio.oneShot(placement.src,placement.volume,cardSound.muted).catch(e=>console.warn('DTG placement playback',e));}
-      else {placement.muted=cardSound.muted;playSound(placement);}
+      try { if (source('placement', false)) return; } catch (e) { console.warn('DTG placement source', e); }
+      playSound(assets.placement);
     }
   };
 })();
@@ -4941,14 +4994,14 @@ function syncHeartbeat() {
   }
 
   const onlineClock = guestEcgFallback ? onlineCueAudio.clock() : null;
-  let time = onlineClock ? onlineClock.time : heartbeatSound.currentTime;
+  let time = onlineClock ? onlineClock.time : DOAAudio.currentTime(heartbeatSound);
   if (guestEcgFallback) {
     const now = performance.now();
     if (time !== guestEcgAudioTime) {
       guestEcgAudioTime = time;
       guestEcgClockAt = now;
     } else {
-      const duration = onlineClock ? onlineClock.duration : heartbeatSound.duration;
+      const duration = onlineClock ? onlineClock.duration : DOAAudio.duration(heartbeatSound);
       const cycle = Number.isFinite(duration) && duration > 16.27 ? duration : 17.2;
       time = (guestEcgAudioTime + Math.max(0, now - guestEcgClockAt) / 1000) % cycle;
     }
@@ -5001,12 +5054,12 @@ function startDangerAudio(guestFallback = false) {
 
   previousHeartbeatTime = 0;
 
-  heartbeatSound.currentTime = 0;
+  DOAAudio.seek(heartbeatSound,0);
 
   if (guestFallback) {
     onlineCueAudio.startHeart();
   } else {
-    const promise = heartbeatSound.play();
+    const promise = DOAAudio.play(heartbeatSound);
     if (promise && typeof promise.catch === "function") promise.catch(() => {});
   }
 
@@ -5043,9 +5096,9 @@ function stopDangerAudio() {
   ecgPulseTimer = null;
 
   onlineCueAudio.stopHeart();
-  heartbeatSound.pause();
+  DOAAudio.pause(heartbeatSound);
 
-  heartMonitorSound.pause();
+  DOAAudio.pause(heartMonitorSound);
 
   ecgLayer.classList.remove(
 
@@ -6172,7 +6225,7 @@ function renderDtgPenalty(openedBonus, loser) {
       const r=await api('state',{roomId:identity.roomId,token:identity.token});
       if(identity!==requestedIdentity)return;
       reconnectMessage=false;
-      if(!current&&r.state.phase==='lobby'&&bgm.paused)startBgm();
+      if(!current&&r.state.phase==='lobby'&&DOAAudio.paused(bgm))startBgm();
       await receive(r.state);
     }catch(e) {
       if(identity!==requestedIdentity)return;
@@ -6228,7 +6281,7 @@ function renderDtgPenalty(openedBonus, loser) {
     };
     cards[0].onclick=choose(createMenu);
     cards[1].onclick=choose(joinMenu);
-    cards[2].onclick=choose(()=>{showScreen(modeScreen);if(bgm.paused)startBgm();});
+    cards[2].onclick=choose(()=>{showScreen(modeScreen);if(DOAAudio.paused(bgm))startBgm();});
     deal(0);
   }
   function settingsSnapshot() {
@@ -6254,7 +6307,7 @@ function renderDtgPenalty(openedBonus, loser) {
     byId('onlineHostName').value=localStorage.getItem(nameKey)||'';
     byId('onlineHostPassword').value='';byId('onlineHostError').textContent='';
     setupStartButton.textContent='CREATE ROOM';
-    showScreen(settingsScreen);if(bgm.paused)startBgm();
+    showScreen(settingsScreen);if(DOAAudio.paused(bgm))startBgm();
   }
   async function createHostRoom(){
     const rules=settingsSnapshot(),problem=validateSnapshot(rules);
@@ -6489,7 +6542,7 @@ function renderDtgPenalty(openedBonus, loser) {
     const own=mySeat(s),opp=theirSeat(s);
     const key=`${s.roomId}:${s.match}`;
     if(lastSetup!==key){
-      cleanEffects(true);if(bgm.paused)startBgm();aliveCount=s.rules.alive;totalCards=aliveCount+1;diceRollCount=s.rules.rolls;
+      cleanEffects(true);if(DOAAudio.paused(bgm))startBgm();aliveCount=s.rules.alive;totalCards=aliveCount+1;diceRollCount=s.rules.rolls;
       setupTitle.textContent='SET YOUR DEAD';buildSetupCards();
       if(own.ready){
         blindMode=!!own.blind;
@@ -6555,7 +6608,7 @@ function renderDtgPenalty(openedBonus, loser) {
     if(lastGame!==key){
       lastGame=key;lastBoard='';gameOver=false;rolling=false;dangerMode=false;
       stopDangerAudio();stopEcgCanvas();resetDeadEffect();dangerOverlay.classList.remove('active');ecgLayer.classList.remove('active');
-      renderDiceFace(s.lastRoll?.value||1);if(bgm.paused)startBgm();
+      renderDiceFace(s.lastRoll?.value||1);if(DOAAudio.paused(bgm))startBgm();
     }
     showScreen(gameScreen);lockOfflineScreens(true);board(s,force);
   }
@@ -6595,7 +6648,7 @@ function renderDtgPenalty(openedBonus, loser) {
     if(s.phase==='lobby'||s.phase==='guest_left'){
       if(identity.role==='host'&&s.phase==='lobby'&&!s.guestPresent&&before&&
           (before.phase!=='lobby'||before.guestPresent)){
-        cleanEffects(true);if(bgm.paused)startBgm();
+        cleanEffects(true);if(DOAAudio.paused(bgm))startBgm();
         lastBoard='';lastGame='';lastSetup='';lastResult='';pendingState=null;
         [onlineLeaveSetup,onlineKickSetup,onlineLeaveGame,onlineLeaveResult].forEach(b=>b.hidden=true);
         delete onlineContents.dataset.signature;
@@ -6645,16 +6698,16 @@ function renderDtgPenalty(openedBonus, loser) {
   });
   // Retry on a user gesture if browser autoplay blocked the mode-screen BGM.
   function retryModeBgm(e){
-    if(!modeScreen.classList.contains('active')||!bgm.paused||e.target.closest('#modeTitleButton, .mode-item'))return;
-    if(bgm.getAttribute('src'))bgm.play().catch(()=>{});
+    if(!modeScreen.classList.contains('active')||!DOAAudio.paused(bgm)||e.target.closest('#modeTitleButton, .mode-item'))return;
+    if(bgm.getAttribute('src'))DOAAudio.play(bgm).catch(console.warn);
     else startBgm();
   }
   modeScreen.addEventListener('click',retryModeBgm);
   modeScreen.addEventListener('change',retryModeBgm);
-  modeScreen.querySelectorAll('.mode-item').forEach(button=>button.onclick=()=>{modeChoice.value=button.dataset.mode;modeChoice.dispatchEvent(new Event('change',{bubbles:true}));applyGameMode();if(isOnline())entryMenu();else{hostFields.hidden=true;settingsScreen.classList.remove('online-host-settings');showScreen(settingsScreen);}if(bgm.paused)startBgm();});
+  modeScreen.querySelectorAll('.mode-item').forEach(button=>button.onclick=()=>{modeChoice.value=button.dataset.mode;modeChoice.dispatchEvent(new Event('change',{bubbles:true}));applyGameMode();if(isOnline())entryMenu();else{hostFields.hidden=true;settingsScreen.classList.remove('online-host-settings');showScreen(settingsScreen);}if(DOAAudio.paused(bgm))startBgm();});
   modeTitleButton.addEventListener('click',event=>{stopBgm();if(doaEmbedded){event.preventDefault();window.parent.DOAReturnTitle();}});
   // Override original TITLE navigation only in detailed settings, returning to mode selector.
-  byId('backTitleButton').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(settingsScreen.classList.contains('online-host-settings'))entryMenu();else showScreen(modeScreen);if(bgm.paused)startBgm();},true);
+  byId('backTitleButton').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(settingsScreen.classList.contains('online-host-settings'))entryMenu();else showScreen(modeScreen);if(DOAAudio.paused(bgm))startBgm();},true);
   // Online room opens from existing 'SET DEAD' (CPU/VS remains unchanged).
   setupStartButton.addEventListener('click',e=>{
     if(!isOnline())return;
@@ -6695,7 +6748,7 @@ function renderDtgPenalty(openedBonus, loser) {
     byId('onlineCancelRestore').onclick=leave;
     // Reloaded pages may require a new user gesture before audio can play.
     const resumeAudio=()=>{
-      if(identity&&current&&['lobby','setup','game'].includes(current.phase)&&!dangerMode&&bgm.paused)startBgm();
+      if(identity&&current&&['lobby','setup','game'].includes(current.phase)&&!dangerMode&&DOAAudio.paused(bgm))startBgm();
       if(!identity||current)document.removeEventListener('click',resumeAudio,true);
     };
     document.addEventListener('click',resumeAudio,true);
@@ -6840,15 +6893,14 @@ function renderDtgPenalty(openedBonus, loser) {
  </div><button id="localNameCard" type="button" aria-label="PLAYER NAME"><span class="name-copy"></span></button><button id="localBell" type="button" aria-label="START — SET DEAD">START</button>`;
  screen.append(art);
  const stage=byId('localMenuStage'),bell=byId('localBell');
- const doorSE=DOAAudio.create(window,'../audio/dtg-door-creak.wav'),bellSE=DOAAudio.create(window,'../audio/dtg-start-bell.wav');
- doorSE.preload=bellSE.preload=DOAAudio.context?'none':'auto';
+ const doorSE=new Audio('../audio/dtg-door-creak.wav'),bellSE=new Audio('../audio/dtg-start-bell.wav');
+ doorSE.preload=bellSE.preload='auto';
  function localCue(sound){
    const se=[...soundNodes().flatMap(node=>[...node.querySelectorAll('input[type="checkbox"]')])].find(input=>/(?:^|[^a-z])se(?:$|[^a-z])|sound.?effect/i.test([input.id,input.name,input.labels?.[0]?.textContent,input.parentElement?.textContent].join(' ')));
    if(cardSound.muted||cardSound.volume===0||(se&&!se.checked))return;
    sound.volume=cardSound.volume;
    if(sound===bellSE){
-     sound.pause();sound.currentTime=0;
-     return sound.play();
+     return DOAAudio.restart(sound);
    }
    playSound(sound);
  }
@@ -6930,7 +6982,7 @@ function renderDtgPenalty(openedBonus, loser) {
      },proceed);
    }catch(error){proceed();}
  });
- function sync(){const on=active();if(on&&!wasActive){stage.classList.remove('open');summary();frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{frame=0;if(active())stage.classList.add('open');});});}else if(!on&&wasActive){cancelBellStart();doorSE.pause();if(frame)cancelAnimationFrame(frame);frame=0;stage.classList.remove('open');if(!modal.hidden)closeModal();}wasActive=on;}
+ function sync(){const on=active();if(on&&!wasActive){stage.classList.remove('open');summary();frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>{frame=0;if(active())stage.classList.add('open');});});}else if(!on&&wasActive){cancelBellStart();DOAAudio.pause(doorSE);if(frame)cancelAnimationFrame(frame);frame=0;stage.classList.remove('open');if(!modal.hidden)closeModal();}wasActive=on;}
  new MutationObserver(sync).observe(screen,{attributes:true,attributeFilter:['class']});sync();
 })();
 </script>

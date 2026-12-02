@@ -1,151 +1,126 @@
-/* 96/46games — shared DOA audio, V1. Original gameplay remains in each game. */
+/* 96/46games — DOA shared audio V2. No native media methods or properties are replaced. */
 (() => {
   'use strict';
-  const w = window;
-  const SE = ['doa-card-placement.wav','doa-card-flick.wav','doa-gun-click.mp3','doa-gun-shot.wav','doa-dice-roll.wav','doa-heartbeat.wav','doa-heart-monitor.wav','dtg-door-creak.wav','dtg-start-bell.wav'];
-  const embedded = w.parent !== w && (()=>{try{return !!w.parent.DOAAudio;}catch{return false;}})();
-  if (embedded) { w.DOAAudio = w.parent.DOAAudio; return; }
-  const AudioContextClass = w.AudioContext || w.webkitAudioContext;
-  let context = null;
-  try { if(AudioContextClass) context = new AudioContextClass(); } catch(e) { console.warn('DOA audio context',e); }
-  const buffers = new Map(), decoded = new Map(), tracks = new Map(), attached = new WeakMap();
-  let originalLoader = null, resumePromise = null, unlocked = false;
-  function absolute(url, realm=w) { return new URL(url, realm.document.baseURI).href; }
-  function buffer(url) {
-    const key=absolute(url);
-    if(!context) return Promise.reject(new Error('Web Audio unavailable'));
-    if(!buffers.has(key)) {
-      const job=fetch(key).then(r=>{if(!r.ok)throw new Error('DOA audio HTTP '+r.status+' '+key);return r.arrayBuffer();})
+  const w=window;
+  try { if(w.parent!==w && w.parent.DOAAudio){w.DOAAudio=w.parent.DOAAudio;return;} } catch (_) {}
+  const C=w.AudioContext||w.webkitAudioContext;
+  let context=null;
+  try { if(C)context=new C(); } catch(e){console.warn('DOA Web Audio unavailable',e);}
+  const jobs=new Map(), decoded=new Map(), states=new WeakMap(), gestures=new WeakSet();
+  let resuming=null, hasUnlocked=false;
+  const urlOf=(url,realm=w)=>new URL(url,realm.document.baseURI).href;
+  const key=a=>a.src?urlOf(a.src,a.ownerDocument.defaultView||w):'';
+  function buffer(url){
+    const id=urlOf(url);
+    if(!context)return Promise.reject(new Error('Web Audio unavailable'));
+    if(!jobs.has(id)){
+      const job=fetch(id).then(r=>{if(!r.ok)throw Error('DOA audio HTTP '+r.status+' '+id);return r.arrayBuffer();})
         .then(bytes=>new Promise((resolve,reject)=>context.decodeAudioData(bytes,resolve,reject)))
-        .then(data=>{decoded.set(key,data);return data;});
-      buffers.set(key,job);
-      job.catch(()=>{if(buffers.get(key)===job)buffers.delete(key);});
+        .then(data=>{decoded.set(id,data);return data;});
+      jobs.set(id,job);job.catch(()=>{if(jobs.get(id)===job)jobs.delete(id);});
     }
-    return buffers.get(key);
+    return jobs.get(id);
   }
-  function unlock() {
-    if(!context) return Promise.resolve();
-    // Invoke resume synchronously inside the trusted gesture, not after loading.
-    if(context.state==='running'&&unlocked)return Promise.resolve();
-    try {
-      const p=Promise.resolve(context.resume());
-      resumePromise=p;
-      if(!unlocked) {
-        const node=context.createBufferSource();node.buffer=context.createBuffer(1,1,context.sampleRate);
-        node.connect(context.destination);node.onended=()=>node.disconnect();node.start();
-      }
-      p.then(()=>{unlocked=true;},()=>{});
-      return p;
+  function unlock(){
+    if(!context)return Promise.resolve();
+    if(context.state==='running'){hasUnlocked=true;return Promise.resolve();}
+    // Invoke resume and the silent source inside the actual user gesture.
+    try{
+      const promise=Promise.resolve(context.resume());resuming=promise;
+      try{const n=context.createBufferSource();n.buffer=context.createBuffer(1,1,context.sampleRate);n.connect(context.destination);n.onended=()=>n.disconnect();n.start();}catch(e){console.warn('DOA silent unlock',e);}
+      promise.then(()=>{hasUnlocked=context.state==='running'||hasUnlocked;if(resuming===promise)resuming=null;},()=>{if(resuming===promise)resuming=null;});
+      return promise;
     }catch(e){return Promise.reject(e);}
   }
-  function readyContext(){
-    if(context.state==='running')return Promise.resolve();
-    if(!resumePromise)return Promise.reject(new Error('DOA audio needs a user gesture'));
-    return new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(new Error('DOA audio resume timeout')),1500);
-      resumePromise.then(()=>{clearTimeout(timer);context.state==='running'?resolve():reject(new Error('DOA audio suspended'));},e=>{clearTimeout(timer);reject(e);});
-    });
+  function install(realm){
+    if(gestures.has(realm.document))return;
+    gestures.add(realm.document);
+    const gesture=e=>{if(e.isTrusted)unlock().catch(e=>console.warn('DOA audio unlock',e));};
+    for(const type of ['pointerdown','pointerup','touchend','click','keydown'])realm.document.addEventListener(type,gesture,{capture:true,passive:true});
+    realm.addEventListener('pageshow',()=>{if(hasUnlocked&&context?.state!=='running'&&realm.document.hasFocus())unlock().catch(()=>{});});
   }
-  function protectedTrack(track){
-    if(!tracks.has(track)){
-      if(!originalLoader)return Promise.reject(new Error('DOA protected BGM loader missing'));
-      const temporary=w.document.createElement('audio');temporary.preload='none';
-      const job=Promise.resolve().then(()=>originalLoader(temporary,track)).then(()=>{
-        if(!temporary.src)throw new Error('DOA BGM source missing');
-        return {url:temporary.src,temporary};
-      });
-      tracks.set(track,job);job.catch(()=>{if(tracks.get(track)===job)tracks.delete(track);});
+  function state(a){
+    if(!states.has(a)){
+      const s={id:'',node:null,gain:null,offset:0,started:0,token:0,pending:null,web:false,lastWeb:false};
+      states.set(a,s);
+      a.addEventListener('volumechange',()=>{if(s.gain)s.gain.gain.value=a.muted?0:a.volume;});
     }
-    return tracks.get(track);
+    return states.get(a);
   }
-  async function loadTrack(audio,track){
-    const {url}=await protectedTrack(track);
-    if(audio.dataset.bgmTrack!==track||audio.src!==url){audio.src=url;audio.dataset.bgmTrack=track;}
-    if(context)await buffer(url);
+  function currentTime(a){
+    const s=states.get(a);
+    if(!s?.lastWeb)return a.currentTime;
+    if(!s.web)return s.offset;
+    const d=decoded.get(s.id)?.duration,t=s.offset+Math.max(0,context.currentTime-s.started);
+    return d>0?(a.loop?t%d:Math.min(t,d)):t;
   }
-  function attach(audio){
-    if(!audio||!context||attached.has(audio))return audio;
-    let node=null,gain=null,offset=0,started=0,pending=null,serial=0,playing=false,ended=false,sourceKey='';
-    let volume=audio.volume,muted=audio.muted;
-    const key=()=>audio.src?absolute(audio.src,audio.ownerDocument.defaultView||w):'';
-    const duration=()=>decoded.get(key())?.duration??NaN;
-    function time(){
-      if(!playing)return offset;
-      const d=duration(),t=offset+Math.max(0,context.currentTime-started);
-      return Number.isFinite(d)&&d>0?(audio.loop?t%d:Math.min(t,d)):t;
+  function duration(a){return decoded.get(key(a))?.duration??a.duration;}
+  function paused(a){return !states.get(a)?.web&&a.paused;}
+  function disconnect(s){
+    const n=s.node,g=s.gain;s.node=null;s.gain=null;s.web=false;
+    if(n){n.onended=null;try{n.stop();}catch(_){}try{n.disconnect();}catch(_){}}
+    if(g)try{g.disconnect();}catch(_){}
+  }
+  function pause(a){
+    const s=state(a);s.offset=currentTime(a)||0;s.token++;s.pending=null;disconnect(s);a.pause();
+  }
+  function seek(a,t){
+    pause(a);const s=state(a);s.offset=t;s.lastWeb=false;try{a.currentTime=t;}catch(_){}
+  }
+  function nativePlay(a,s,token){
+    if(token!==s.token)return Promise.reject(new DOMException('Audio interrupted','AbortError'));
+    // Preserve the original native player as a real fallback, not an emulation.
+    try{if(Math.abs(a.currentTime-s.offset)>.05)a.currentTime=s.offset;}catch(_){}
+    s.lastWeb=false;
+    return Promise.resolve(a.play());
+  }
+  function webPlay(a,s,data,token){
+    if(token!==s.token)throw new DOMException('Audio interrupted','AbortError');
+    if(context?.state!=='running')throw Error('DOA AudioContext not running');
+    const n=context.createBufferSource(),g=context.createGain();
+    n.buffer=data;n.loop=a.loop;n.connect(g);g.connect(context.destination);g.gain.value=a.muted?0:a.volume;
+    let offset=Math.max(0,s.offset);if(data.duration>0)offset%=data.duration;
+    a.pause();s.node=n;s.gain=g;s.offset=offset;s.started=context.currentTime;s.web=true;s.lastWeb=true;
+    n.onended=()=>{if(s.node===n){disconnect(s);s.offset=0;try{a.currentTime=0;}catch(_){}}};
+    try{n.start(0,offset);}catch(e){disconnect(s);throw e;}
+  }
+  function play(a){
+    const s=state(a),id=key(a);
+    if(s.id!==id){pause(a);s.id=id;s.offset=0;s.lastWeb=false;}
+    if(s.web||!a.paused)return Promise.resolve();
+    if(s.pending)return s.pending;
+    const token=++s.token;
+    let work;
+    if(context?.state==='running'&&id){
+      const data=decoded.get(id);
+      if(data){try{webPlay(a,s,data,token);return Promise.resolve();}catch(e){console.warn('DOA Web Audio fallback',e);}}
+      // If decoding is still pending, preserve the native play attempt in this gesture.
+      try{work=nativePlay(a,s,token).catch(async e=>{if(token!==s.token)throw e;const data=await buffer(id);webPlay(a,s,data,token);});}catch(e){work=Promise.reject(e);}
+    }else{
+      // Never wait on a suspended context before attempting the original player.
+      try{work=nativePlay(a,s,token).catch(async e=>{
+        if(token!==s.token||!context||!id)throw e;
+        if(resuming)await Promise.race([resuming,new Promise((_,reject)=>setTimeout(()=>reject(e),1200))]);
+        if(context.state!=='running')throw e;
+        webPlay(a,s,await buffer(id),token);
+      });}catch(e){work=Promise.reject(e);}
     }
-    function stopNode(){
-      const n=node,g=gain;node=null;gain=null;
-      if(n){n.onended=null;try{n.stop();}catch{}try{n.disconnect();}catch{}}
-      if(g)try{g.disconnect();}catch{}
-    }
-    function pause(){offset=time();serial++;pending=null;playing=false;stopNode();}
-    function applyGain(){if(gain)gain.gain.setValueAtTime(muted?0:volume,context.currentTime);}
-    function play(){
-      const url=key();if(!url)return Promise.reject(new Error('DOA audio source missing'));
-      if(sourceKey!==url){pause();offset=0;sourceKey=url;}
-      if(playing)return Promise.resolve();
-      if(pending)return pending;
-      const token=++serial;ended=false;
-      const job=(async()=>{
-        const data=await buffer(url);await readyContext();
-        if(token!==serial)throw new DOMException('Audio play interrupted','AbortError');
-        const n=context.createBufferSource(),g=context.createGain();
-        n.buffer=data;n.loop=audio.loop;n.connect(g);g.connect(context.destination);
-        let begin=offset;
-        if(data.duration>0&&(audio.loop||begin>=data.duration))begin=begin%data.duration;
-        offset=begin;started=context.currentTime;node=n;gain=g;applyGain();
-        n.onended=()=>{if(node!==n)return;playing=false;offset=data.duration;ended=true;stopNode();};
-        try{n.start(0,begin);playing=true;}catch(e){stopNode();throw e;}
-      })();
-      pending=job;job.then(()=>{if(pending===job)pending=null;},()=>{if(pending===job)pending=null;});
-      return job;
-    }
-    // Preserve the HTMLAudioElement interface used by the existing games and settings JS.
-    Object.defineProperties(audio,{
-      play:{configurable:true,value:play},pause:{configurable:true,value:pause},
-      paused:{configurable:true,get:()=>!playing},ended:{configurable:true,get:()=>ended},
-      duration:{configurable:true,get:duration},
-      currentTime:{configurable:true,get:time,set:value=>{const was=playing;pause();offset=Math.max(0,Number(value)||0);ended=false;if(was)play().catch(()=>{});}},
-      volume:{configurable:true,get:()=>volume,set:value=>{volume=Math.max(0,Math.min(1,Number(value)||0));applyGain();}},
-      muted:{configurable:true,get:()=>muted,set:value=>{muted=!!value;applyGain();}}
-    });
-    attached.set(audio,{pause});
-    // The actual audio bytes are fetched once by the shared buffer cache.
-    audio.preload='none';
-    return audio;
+    s.pending=work;work.then(()=>{if(s.pending===work)s.pending=null;},e=>{if(s.pending===work)s.pending=null;if(e?.name!=='AbortError')console.warn('DOA playback failed',id,e);});
+    return work;
   }
-  function create(realm,url){
-    const audio=realm.document.createElement('audio');audio.preload=context?'none':'auto';audio.src=url;
-    return attach(audio);
+  function restart(a){seek(a,0);return play(a);}
+  function prepareTrack(a,track,loader){
+    a.preload='auto';
+    return loader(a,track).then(()=>{if(context&&a.src)buffer(a.src).catch(e=>console.warn('DOA BGM decode; native fallback retained',track,e));});
   }
-  async function oneShot(url,volume=1,muted=false){
-    if(!context)throw new Error('Web Audio unavailable');
-    const data=await buffer(url);await readyContext();
-    const node=context.createBufferSource(),gain=context.createGain();node.buffer=data;
-    gain.gain.value=muted?0:volume;node.connect(gain);gain.connect(context.destination);
-    node.onended=()=>{node.disconnect();gain.disconnect();};node.start();
-  }
-  function install(realm,loader){
-    if(!originalLoader&&typeof loader==='function')originalLoader=loader;
-    realm.document.querySelectorAll('audio').forEach(attach);
-    realm.loadProtectedBgm=loadTrack;
-    const gesture=e=>{if(e.isTrusted)unlock().catch(()=>{});};
-    for(const type of ['pointerdown','touchend','click','keydown'])realm.document.addEventListener(type,gesture,{capture:true,passive:true});
-  }
-  const images=new Set(), imageLoads=new Set();
-  function preloadImages(paths){
+  const se=['doa-card-placement.wav','doa-card-flick.wav','doa-gun-click.mp3','doa-gun-shot.wav','doa-dice-roll.wav','doa-heartbeat.wav','doa-heart-monitor.wav','dtg-door-creak.wav','dtg-start-bell.wav'];
+  const images=new Set();
+  function preload(paths=[]){
+    if(context)for(const name of se)buffer('/audio/'+name).catch(e=>console.warn('DOA SE preload',name,e));
     const pending=[...new Set(paths)].filter(path=>!images.has(path));
-    // Limit simultaneous large image downloads on mobile; title assets are already prioritized by the original HTML.
-    async function worker(){while(pending.length){const path=pending.shift();if(images.has(path)||imageLoads.has(path))continue;imageLoads.add(path);const img=new Image();await new Promise(resolve=>{img.onload=()=>{images.add(path);resolve();};img.onerror=resolve;img.src=absolute(path);});imageLoads.delete(path);}}
+    async function worker(){while(pending.length){const path=pending.shift();const img=new Image();await new Promise(resolve=>{img.onload=()=>{images.add(path);resolve();};img.onerror=resolve;img.src=urlOf(path);});}}
     return Promise.allSettled(Array.from({length:4},worker));
   }
-  function preload(paths){
-    if(context){for(const name of SE)buffer('/audio/'+name).catch(e=>console.warn('DOA SE preload',name,e));}
-    for(const track of ['db','dtg'])protectedTrack(track).then(({url})=>context?buffer(url):null).catch(e=>console.warn('DOA BGM preload',track,e));
-    if(paths)preloadImages(paths);
-  }
-  w.document.addEventListener('visibilitychange',()=>{if(!w.document.hidden&&unlocked&&context?.state!=='running')unlock().catch(()=>{});});
-  w.addEventListener('pageshow',()=>{if(unlocked&&context?.state!=='running')unlock().catch(()=>{});});
-  w.DOAAudio={context,buffer,attach,create,oneShot,install,unlock,preload};
+  w.document.addEventListener('visibilitychange',()=>{if(hasUnlocked&&!w.document.hidden&&context?.state!=='running')unlock().catch(()=>{});});
+  w.DOAAudio={context,buffer,unlock,install,play,pause,restart,seek,paused,currentTime,duration,prepareTrack,preload};
 })();

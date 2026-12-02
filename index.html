@@ -1847,7 +1847,7 @@ white-space: nowrap;
 
     src="audio/doa-card-flick.wav"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
 
@@ -1857,7 +1857,7 @@ white-space: nowrap;
 
     src="audio/doa-gun-click.mp3"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
 
@@ -1867,15 +1867,16 @@ white-space: nowrap;
 
     src="audio/doa-gun-shot.wav"
 
-    preload="none"
+    preload="auto"
 
   ></audio>
  
   <script src="assets/bgm-loader.js"></script>
 <script src="assets/doa-audio-common.js"></script>
 <script>
-DOAAudio.install(window,loadProtectedBgm);
+DOAAudio.install(window);
 DOAAudio.preload(["images/9646games-icon.PNG", "images/ballad-db.PNG", "images/ballad-dtg.PNG", "images/buy-me.PNG", "images/db-result.PNG", "images/db-roll.PNG", "images/db-setting-new.PNG", "images/doa-alive.PNG", "images/doa-back.PNG", "images/doa-chi.PNG", "images/doa-d-rogo.PNG", "images/doa-dankon.PNG", "images/doa-dead.PNG", "images/doa-dokuro-1.PNG", "images/doa-dokuro-2.PNG", "images/doa-kakushi.PNG", "images/doa-play-back.PNG", "images/doa-result.PNG", "images/doa-setting.PNG", "images/doa-tate-back.PNG", "images/doa-title.PNG", "images/doa-vs-back.PNG", "images/doa-w-rogo.PNG", "images/doa-yajirushi.PNG", "images/doa-yoko-back.PNG", "images/dtg-account.PNG", "images/dtg-lose-stamp.PNG", "images/dtg-mainroom.PNG", "images/dtg-menu-back.PNG", "images/dtg-menu-main.PNG", "images/dtg-mood-back.PNG", "images/dtg-paper-a.PNG", "images/dtg-paper-b.PNG", "images/dtg-room-back.PNG", "images/dtg-win-stamp.PNG", "images/name-card.PNG", "images/online-hroom.PNG", "images/online-hset.PNG", "images/skull-logo.PNG", "images/tobira-soto-l.PNG", "images/tobira-soto-r.PNG", "images/tobira-uti-l.PNG", "images/tobira-uti-r.PNG"]);
+DOAAudio.prepareTrack(document.getElementById("bgm"),"db",loadProtectedBgm).catch(console.warn);
 </script>
   
   <script>
@@ -2348,6 +2349,8 @@ let levelPenaltyEntries = Array.from(
 
     gunShotSound.volume = 1;
 
+    const dealNative = new Audio(DEAL_SOUND_URL);
+    dealNative.preload = 'auto';
     async function loadDealSound() {
       try {
         dealAudioContext = DOAAudio.context;
@@ -2355,40 +2358,8 @@ let levelPenaltyEntries = Array.from(
       } catch (error) { console.error(error); }
     }
 
-    async function resumeDealAudio() {
-
-      if (!dealAudioContext) {
-
-        await loadDealSound();
-
-      }
-
-      if (
-
-        dealAudioContext
-
-        && dealAudioContext.state
-
-        === "suspended"
-
-      ) {
-
-        try {
-
-          await dealAudioContext.resume();
-
-        } catch (error) {
-
-          console.error(
-
-            error
-
-          );
-
-        }
-
-      }
-
+    function resumeDealAudio() {
+      return DOAAudio.unlock().catch(console.warn);
     }
 
     function playDealSound() {
@@ -2404,9 +2375,10 @@ let levelPenaltyEntries = Array.from(
         !dealAudioContext
 
         || !dealAudioBuffer
+        || dealAudioContext.state !== 'running'
 
       ) {
-
+        DOAAudio.restart(dealNative).catch(console.warn);
         return;
 
       }
@@ -2443,13 +2415,9 @@ let levelPenaltyEntries = Array.from(
 
       }
 
-      sound.pause();
-
-      sound.currentTime = 0;
-
       const playPromise =
 
-        sound.play();
+        DOAAudio.restart(sound);
 
       if (
 
@@ -2483,7 +2451,7 @@ let levelPenaltyEntries = Array.from(
 
         if (token === bgmPlayToken && bgmEnabled) {
 
-          bgm.play().catch(() => {});
+          DOAAudio.play(bgm).catch(console.warn);
 
         }
 
@@ -2495,7 +2463,7 @@ let levelPenaltyEntries = Array.from(
 
       ++bgmPlayToken;
 
-      bgm.pause();
+      DOAAudio.pause(bgm);
 
     }
 
@@ -5175,7 +5143,7 @@ if (penaltyType === "RANDOM") {
 
     dbSelectButton.addEventListener("click", async () => {
 
-      await resumeDealAudio();
+      resumeDealAudio();
 
       startBgm();
 
@@ -5409,7 +5377,7 @@ updatePenaltySettings();
     resetHint();
     hint.classList.add('show');
     hintHideTimer=setTimeout(()=>hint.classList.remove('show'),1400);
-    function play(audio){if(!audio)return Promise.resolve();try{audio.currentTime=0;return Promise.resolve(audio.play()).catch(()=>{});}catch{return Promise.resolve();}}
+    function play(audio){if(!audio)return Promise.resolve();try{return DOAAudio.restart(audio).catch(console.warn);}catch{return Promise.resolve();}}
     function turn(direction=1){
       if(rotating||launching)return;
       rotating=true;sync();const target=angle + (direction < 0 ? -1 : 1) * (selected===0 ? (direction < 0 ? 1 : 5) : (direction < 0 ? 5 : 1)) * Math.PI/3, start=angle, begin=performance.now();
@@ -5519,7 +5487,7 @@ updatePenaltySettings();
   const rows=byId('dbSettingRows'), bell=byId('dbSettingBell'), error=byId('settingError');
   const fields=byId('dbSettingModalFields');let opened=null, generation=0, busy=false, bellTimer=0;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const bellAudio=DOAAudio.create(window,'audio/dtg-start-bell.wav');bellAudio.preload=DOAAudio.context?'none':'auto';
+  const bellAudio=new Audio('audio/dtg-start-bell.wav');bellAudio.preload='auto';
   const val=id=>byId(id)?.value||'';
   const buttons=sections.map(section=>{const b=document.createElement('button');b.type='button';const label=section.querySelector('.settings-toggle');b.setAttribute('aria-label',label.textContent.trim());rows.append(b);return {b,label,section};});
   function refresh(){byId('dbSettingError').textContent=error.textContent;}
@@ -5530,7 +5498,7 @@ updatePenaltySettings();
   screen.addEventListener('change',refresh);screen.addEventListener('input',refresh);new MutationObserver(refresh).observe(error,{childList:true,subtree:true,characterData:true});
   function reset(){generation++;clearTimeout(bellTimer);busy=false;bell.disabled=false;close(false);}
   function go(token){if(token!==generation||!screen.classList.contains('active'))return;clearTimeout(bellTimer);byId('gameStartButton').click();busy=false;bell.disabled=false;refresh();}
-  bell.addEventListener('click',()=>{if(busy)return;busy=true;bell.disabled=true;const token=++generation;if(val('seSetting')!=='ON'){go(token);return;}try{bellAudio.currentTime=0;bellTimer=setTimeout(()=>go(token),1000);Promise.resolve(bellAudio.play()).then(()=>{if(token!==generation||!busy)return;clearTimeout(bellTimer);bellTimer=setTimeout(()=>go(token),300);},()=>go(token));}catch(e){go(token);}});
+  bell.addEventListener('click',()=>{if(busy)return;busy=true;bell.disabled=true;const token=++generation;if(val('seSetting')!=='ON'){go(token);return;}try{bellTimer=setTimeout(()=>go(token),1000);Promise.resolve(DOAAudio.restart(bellAudio)).then(()=>{if(token!==generation||!busy)return;clearTimeout(bellTimer);bellTimer=setTimeout(()=>go(token),300);},()=>go(token));}catch(e){go(token);}});
   byId('dbSettingBack').addEventListener('click',()=>{reset();byId('backTitleButton').click();});
   screen.classList.add('db-setting-art');original.inert=true;
   new MutationObserver(()=>{if(screen.classList.contains('active')){reset();refresh();}else reset();}).observe(screen,{attributes:true,attributeFilter:['class']});
@@ -5542,7 +5510,6 @@ updatePenaltySettings();
 <script>
 (()=>{const b=document.getElementById('supportButton'), d=document.getElementById('supportChoice'), c=document.getElementById('supportClose');function close(){d.hidden=true;b.focus();}b.addEventListener('click',()=>{d.hidden=false;c.focus();});c.addEventListener('click',close);d.addEventListener('click',e=>{if(e.target===d)close();});d.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Tab'){const a=d.querySelector('a');if(e.shiftKey&&document.activeElement===a){e.preventDefault();c.focus();}else if(!e.shiftKey&&document.activeElement===c){e.preventDefault();a.focus();}}});})();
 </script>
-
 <script>
 /* DOA unified page shell — one parent document and one persistent isolated DTG view. */
 (() => {

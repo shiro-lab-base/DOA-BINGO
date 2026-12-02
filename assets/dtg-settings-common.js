@@ -302,7 +302,7 @@
 
     if (!bgmEnabled.checked) {
 
-      audio.pause();
+      DOAAudio.pause(audio);
 
       status.textContent = 'BGM OFF';
 
@@ -356,7 +356,7 @@
 
     if (audio.src) {
 
-      const p = audio.play();
+      const p = DOAAudio.play(audio);
 
       if (p) {
 
