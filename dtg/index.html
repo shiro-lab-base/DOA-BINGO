@@ -2675,7 +2675,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-card-flick.wav"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
 
@@ -2685,7 +2685,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-gun-click.mp3"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
 
@@ -2695,7 +2695,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
     src="../audio/doa-gun-shot.wav"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
 
@@ -2705,7 +2705,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-dice-roll.wav"
 
-  preload="auto"
+  preload="none"
 
 ></audio>
 
@@ -2715,7 +2715,7 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-heartbeat.wav"
 
-  preload="auto"
+  preload="none"
 
   loop
 
@@ -2727,11 +2727,17 @@ body:not(.dtg-online-connected) #resultScreen .result-box{display:grid;grid-temp
 
   src="../audio/doa-heart-monitor.wav"
 
-  preload="auto"
+  preload="none"
 
 ></audio>
   
   <script src="../assets/bgm-loader.js"></script>
+<script src="../assets/doa-audio-common.js"></script>
+<script>
+const doaEmbedded = window.parent !== window && (()=>{try{return typeof window.parent.DOAReturnTitle==='function';}catch{return false;}})();
+DOAAudio.install(window,loadProtectedBgm);
+if(!doaEmbedded)DOAAudio.preload();
+</script>
   
   <script>
 
@@ -4910,76 +4916,14 @@ function pulseEcg(strong) {
 
 // ONLINE only: reuse a gesture-unlocked audio context for asynchronous cues.
 const onlineCueAudio = (() => {
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const assets = {
-    heartbeat: heartbeatSound,
-    placement: new Audio('../audio/doa-card-placement.wav')
-  };
-  assets.placement.preload = 'auto';
-  let ctx = null, heart = null, heartRequest = 0, wantsHeart = false;
-  const buffers = {}, loads = {};
-  try { if (AudioCtx) ctx = new AudioCtx(); } catch (e) { console.warn('DTG audio context', e); }
-  if (ctx) Object.keys(assets).forEach(key => {
-    loads[key] = fetch(assets[key].src).then(r => {
-      if (!r.ok) throw new Error('Audio HTTP ' + r.status);
-      return r.arrayBuffer();
-    }).then(bytes => new Promise((resolve, reject) => {
-      ctx.decodeAudioData(bytes, resolve, reject);
-    })).then(buffer => buffers[key] = buffer).catch(e => {
-      console.warn('DTG audio preload', key, e); return null;
-    });
-  });
-  function source(key, loop) {
-    if (!ctx || ctx.state !== 'running' || !buffers[key]) return null;
-    const node = ctx.createBufferSource();
-    node.buffer = buffers[key]; node.loop = loop;
-    node.connect(ctx.destination);
-    node.onended = () => node.disconnect();
-    const at = ctx.currentTime;
-    node.start();
-    return { node, at, duration: node.buffer.duration };
-  }
-  function nativeHeart() {
-    if (!wantsHeart || heart || !heartbeatSound.paused) return;
-    heartbeatSound.play().catch(e => console.warn('DTG heartbeat playback', e));
-  }
-  function tryHeart() {
-    if (!wantsHeart || heart) return;
-    if (!heartbeatSound.paused) return;
-    try { heart = source('heartbeat', true); } catch (e) { console.warn('DTG heartbeat source', e); }
-    if (!heart && (!ctx || !loads.heartbeat || ctx.state !== 'running')) nativeHeart();
-  }
-  function unlock(e) {
-    if (!e.isTrusted || (gameModeSelect.value !== 'ONLINE' && !e.target.closest?.('[data-mode="ONLINE"]'))) return;
-    if (ctx && ctx.state !== 'running') {
-      ctx.resume().then(tryHeart).catch(e => console.warn('DTG audio resume', e));
-    }
-    if (wantsHeart && (!ctx || !buffers.heartbeat)) nativeHeart();
-  }
-  document.addEventListener('click', unlock, true);
-  document.addEventListener('touchend', unlock, true);
+  const placement=DOAAudio.create(window,'../audio/doa-card-placement.wav');
   return {
-    startHeart() {
-      wantsHeart = true;
-      const request = ++heartRequest;
-      tryHeart();
-      if (!heart && loads.heartbeat) loads.heartbeat.then(() => {
-        if (!wantsHeart || request !== heartRequest) return;
-        tryHeart();
-        if (!heart) nativeHeart();
-      });
-      else if (!heart) nativeHeart();
-    },
-    stopHeart() {
-      wantsHeart = false; ++heartRequest;
-      if (heart) { try { heart.node.stop(); } catch (_) {} heart = null; }
-    },
-    clock() {
-      return heart && ctx ? { time: (ctx.currentTime - heart.at) % heart.duration, duration: heart.duration } : null;
-    },
+    startHeart() { heartbeatSound.play().catch(e=>console.warn('DTG heartbeat playback',e)); },
+    stopHeart() { heartbeatSound.pause(); },
+    clock() { return heartbeatSound.paused?null:{time:heartbeatSound.currentTime,duration:heartbeatSound.duration}; },
     placement() {
-      try { if (source('placement', false)) return; } catch (e) { console.warn('DTG placement source', e); }
-      playSound(assets.placement);
+      if(DOAAudio.context){DOAAudio.oneShot(placement.src,placement.volume,cardSound.muted).catch(e=>console.warn('DTG placement playback',e));}
+      else {placement.muted=cardSound.muted;playSound(placement);}
     }
   };
 })();
@@ -6708,7 +6652,7 @@ function renderDtgPenalty(openedBonus, loser) {
   modeScreen.addEventListener('click',retryModeBgm);
   modeScreen.addEventListener('change',retryModeBgm);
   modeScreen.querySelectorAll('.mode-item').forEach(button=>button.onclick=()=>{modeChoice.value=button.dataset.mode;modeChoice.dispatchEvent(new Event('change',{bubbles:true}));applyGameMode();if(isOnline())entryMenu();else{hostFields.hidden=true;settingsScreen.classList.remove('online-host-settings');showScreen(settingsScreen);}if(bgm.paused)startBgm();});
-  modeTitleButton.addEventListener('click',()=>{stopBgm();});
+  modeTitleButton.addEventListener('click',event=>{stopBgm();if(doaEmbedded){event.preventDefault();window.parent.DOAReturnTitle();}});
   // Override original TITLE navigation only in detailed settings, returning to mode selector.
   byId('backTitleButton').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(settingsScreen.classList.contains('online-host-settings'))entryMenu();else showScreen(modeScreen);if(bgm.paused)startBgm();},true);
   // Online room opens from existing 'SET DEAD' (CPU/VS remains unchanged).
@@ -6740,6 +6684,10 @@ function renderDtgPenalty(openedBonus, loser) {
   window.addEventListener('pageshow',e=>{
     if(e.persisted&&identity){beginPolling();if(!busy&&!animating)refresh();}
   });
+  let doaActivated=false;
+  function activateDtg(){
+    if(doaActivated){if(modeScreen.classList.contains('active'))startBgm();return;}
+    doaActivated=true;
   const saved=readIdentity();
   if(saved){
     identity=saved;saveIdentity();gameModeSelect.value='ONLINE';modeChoice.value='ONLINE';applyGameMode();lockOfflineScreens(true);
@@ -6753,6 +6701,9 @@ function renderDtgPenalty(openedBonus, loser) {
     document.addEventListener('click',resumeAudio,true);
     beginPolling();refresh();
   }else {showScreen(modeScreen);startBgm();}
+  }
+  window.DOAActivateDTG=activateDtg;
+  if(!doaEmbedded)activateDtg();
 })();
 ;
 
@@ -6889,8 +6840,8 @@ function renderDtgPenalty(openedBonus, loser) {
  </div><button id="localNameCard" type="button" aria-label="PLAYER NAME"><span class="name-copy"></span></button><button id="localBell" type="button" aria-label="START — SET DEAD">START</button>`;
  screen.append(art);
  const stage=byId('localMenuStage'),bell=byId('localBell');
- const doorSE=new Audio('../audio/dtg-door-creak.wav'),bellSE=new Audio('../audio/dtg-start-bell.wav');
- doorSE.preload=bellSE.preload='auto';
+ const doorSE=DOAAudio.create(window,'../audio/dtg-door-creak.wav'),bellSE=DOAAudio.create(window,'../audio/dtg-start-bell.wav');
+ doorSE.preload=bellSE.preload=DOAAudio.context?'none':'auto';
  function localCue(sound){
    const se=[...soundNodes().flatMap(node=>[...node.querySelectorAll('input[type="checkbox"]')])].find(input=>/(?:^|[^a-z])se(?:$|[^a-z])|sound.?effect/i.test([input.id,input.name,input.labels?.[0]?.textContent,input.parentElement?.textContent].join(' ')));
    if(cardSound.muted||cardSound.volume===0||(se&&!se.checked))return;

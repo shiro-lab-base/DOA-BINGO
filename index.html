@@ -1847,7 +1847,7 @@ white-space: nowrap;
 
     src="audio/doa-card-flick.wav"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
 
@@ -1857,7 +1857,7 @@ white-space: nowrap;
 
     src="audio/doa-gun-click.mp3"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
 
@@ -1867,11 +1867,16 @@ white-space: nowrap;
 
     src="audio/doa-gun-shot.wav"
 
-    preload="auto"
+    preload="none"
 
   ></audio>
  
   <script src="assets/bgm-loader.js"></script>
+<script src="assets/doa-audio-common.js"></script>
+<script>
+DOAAudio.install(window,loadProtectedBgm);
+DOAAudio.preload(["images/9646games-icon.PNG", "images/ballad-db.PNG", "images/ballad-dtg.PNG", "images/buy-me.PNG", "images/db-result.PNG", "images/db-roll.PNG", "images/db-setting-new.PNG", "images/doa-alive.PNG", "images/doa-back.PNG", "images/doa-chi.PNG", "images/doa-d-rogo.PNG", "images/doa-dankon.PNG", "images/doa-dead.PNG", "images/doa-dokuro-1.PNG", "images/doa-dokuro-2.PNG", "images/doa-kakushi.PNG", "images/doa-play-back.PNG", "images/doa-result.PNG", "images/doa-setting.PNG", "images/doa-tate-back.PNG", "images/doa-title.PNG", "images/doa-vs-back.PNG", "images/doa-w-rogo.PNG", "images/doa-yajirushi.PNG", "images/doa-yoko-back.PNG", "images/dtg-account.PNG", "images/dtg-lose-stamp.PNG", "images/dtg-mainroom.PNG", "images/dtg-menu-back.PNG", "images/dtg-menu-main.PNG", "images/dtg-mood-back.PNG", "images/dtg-paper-a.PNG", "images/dtg-paper-b.PNG", "images/dtg-room-back.PNG", "images/dtg-win-stamp.PNG", "images/name-card.PNG", "images/online-hroom.PNG", "images/online-hset.PNG", "images/skull-logo.PNG", "images/tobira-soto-l.PNG", "images/tobira-soto-r.PNG", "images/tobira-uti-l.PNG", "images/tobira-uti-r.PNG"]);
+</script>
   
   <script>
 
@@ -2344,61 +2349,10 @@ let levelPenaltyEntries = Array.from(
     gunShotSound.volume = 1;
 
     async function loadDealSound() {
-
       try {
-
-        const AudioContextClass =
-
-          window.AudioContext
-
-          || window.webkitAudioContext;
-
-        if (!AudioContextClass) {
-
-          return;
-
-        }
-
-        if (!dealAudioContext) {
-
-          dealAudioContext =
-
-            new AudioContextClass();
-
-        }
-
-        const response =
-
-          await fetch(
-
-            DEAL_SOUND_URL
-
-          );
-
-        const arrayBuffer =
-
-          await response.arrayBuffer();
-
-        dealAudioBuffer =
-
-          await dealAudioContext
-
-            .decodeAudioData(
-
-              arrayBuffer
-
-            );
-
-      } catch (error) {
-
-        console.error(
-
-          error
-
-        );
-
-      }
-
+        dealAudioContext = DOAAudio.context;
+        if (dealAudioContext) dealAudioBuffer = await DOAAudio.buffer(DEAL_SOUND_URL);
+      } catch (error) { console.error(error); }
     }
 
     async function resumeDealAudio() {
@@ -5233,7 +5187,7 @@ if (penaltyType === "RANDOM") {
 
       pauseBgm();
 
-      window.location.href = "dtg/";
+      window.DOAOpenDTG();
 
     });
 
@@ -5438,6 +5392,7 @@ updatePenaltySettings();
       ctx.globalAlpha=1;ctx.drawImage(skullBroken&&hiddenSkull?hiddenSkull:skull,0,0,565,1000);
     }
     function sync(){hit.disabled=rotating||launching;hit.setAttribute('aria-label',names[selected]);}
+    window.DOAResetTitleWheel=()=>{selected=0;angle=0;rotating=false;launching=false;draw(angle,selected);sync();};
     let hintTimer, hintHideTimer;
     function resetHint(){
       clearTimeout(hintTimer);clearTimeout(hintHideTimer);hint.classList.remove('show');
@@ -5564,7 +5519,7 @@ updatePenaltySettings();
   const rows=byId('dbSettingRows'), bell=byId('dbSettingBell'), error=byId('settingError');
   const fields=byId('dbSettingModalFields');let opened=null, generation=0, busy=false, bellTimer=0;
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const bellAudio=new Audio('audio/dtg-start-bell.wav');bellAudio.preload='auto';
+  const bellAudio=DOAAudio.create(window,'audio/dtg-start-bell.wav');bellAudio.preload=DOAAudio.context?'none':'auto';
   const val=id=>byId(id)?.value||'';
   const buttons=sections.map(section=>{const b=document.createElement('button');b.type='button';const label=section.querySelector('.settings-toggle');b.setAttribute('aria-label',label.textContent.trim());rows.append(b);return {b,label,section};});
   function refresh(){byId('dbSettingError').textContent=error.textContent;}
@@ -5586,6 +5541,31 @@ updatePenaltySettings();
 <div id="supportChoice" hidden role="dialog" aria-modal="true" aria-labelledby="supportHeading"><div class="support-inner"><h2 id="supportHeading">SUPPORT SHIRO-LAB</h2><button type="button" id="supportOfuse" disabled>OFUSE<small>日本円での支援・準備中</small></button><a href="https://buymeacoffee.com/shiro.lab" target="_blank" rel="noopener noreferrer">BUY ME A COFFEE<small>海外向けの支援 / USD</small></a><button type="button" id="supportClose">BACK</button></div></div>
 <script>
 (()=>{const b=document.getElementById('supportButton'), d=document.getElementById('supportChoice'), c=document.getElementById('supportClose');function close(){d.hidden=true;b.focus();}b.addEventListener('click',()=>{d.hidden=false;c.focus();});c.addEventListener('click',close);d.addEventListener('click',e=>{if(e.target===d)close();});d.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Tab'){const a=d.querySelector('a');if(e.shiftKey&&document.activeElement===a){e.preventDefault();c.focus();}else if(!e.shiftKey&&document.activeElement===c){e.preventDefault();a.focus();}}});})();
+</script>
+
+<script>
+/* DOA unified page shell — one parent document and one persistent isolated DTG view. */
+(() => {
+ const frame=document.createElement('iframe');
+ frame.id='doaDtgView';frame.title='DOA TARGET GUESS';frame.allow='autoplay';
+ frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;z-index:10000;background:#111;visibility:hidden;pointer-events:none';
+ frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+ let active=false,ready=false;
+ function enter(){if(active&&ready)frame.contentWindow.DOAActivateDTG();}
+ frame.addEventListener('load',()=>{ready=typeof frame.contentWindow.DOAActivateDTG==='function';if(ready)enter();else if(active){window.DOAReturnTitle();console.error('DOA DTG view unavailable');}});
+ window.DOAOpenDTG=()=>{
+   if(active)return;
+   active=true;titleScreen.classList.remove('active');
+   frame.style.visibility='visible';frame.style.pointerEvents='auto';frame.removeAttribute('aria-hidden');frame.tabIndex=0;
+   enter();
+ };
+ window.DOAReturnTitle=()=>{
+   if(!active)return;
+   active=false;frame.style.visibility='hidden';frame.style.pointerEvents='none';frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;
+   window.DOAResetTitleWheel?.();showScreen(titleScreen);
+ };
+ frame.src='dtg/?doa=1';document.body.appendChild(frame);
+})();
 </script>
 </body>
 
